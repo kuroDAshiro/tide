@@ -182,7 +182,15 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
 #np{position:fixed;inset:0;z-index:50;padding-top:max(12px,env(safe-area-inset-top))!important;--ink:#fff;--hov:#ffffff38;--mute:#ffffffb0;color:#fff;background:linear-gradient(hsl(var(--h,12) 55% 34%),#0b080d 78%);display:flex;flex-direction:column;align-items:center;padding:12px 20px calc(24px + env(safe-area-inset-bottom));overflow:auto}
 #np[hidden]{display:none}
 .nph{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:560px}
-.nph small{font-weight:700;text-align:center}
+.nph small{font-weight:700;text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.nph>div{display:flex}
+.slp{display:inline-flex;align-items:center;gap:2px;height:44px;padding:0 10px 0 8px;border-radius:999px;color:var(--mute);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.slp:hover{color:var(--ink)}
+.slp.on{color:var(--acc)}
+.slp span:empty{display:none}
+#np .slp.on{color:#fff;background:#ffffff26}
+.npslp{text-align:center;margin-top:14px;color:var(--mute);font-size:14px}
+.npslp:empty{display:none}
 .npart{width:min(78vw,46vh,440px);aspect-ratio:1;margin:20px auto 28px;box-shadow:0 24px 64px #000a;border-radius:10px;overflow:hidden;flex:none}
 .npart .art{border-radius:0}
 .npw{width:100%;max-width:520px}
@@ -291,6 +299,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
       <div class="seek"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><span id="tDur">0:00</span></div>
     </div>
     <div class="side2">
+      <button class="slp" data-act="sleepmenu" aria-label="Sleep timer" title="Sleep timer" id="bSleep"></button>
       <button class="ib" data-act="go" data-v="queue" aria-label="Queue" title="Queue" id="bQ"></button>
       <button class="ib" id="bMute" data-act="mute" aria-label="Mute"></button>
       <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume">
@@ -308,7 +317,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
   <div class="nph">
     <button class="ib" data-act="npclose" aria-label="Close now playing"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
     <small id="npFrom">Now playing</small>
-    <button class="ib" data-act="npq" aria-label="Queue" id="npQ"></button>
+    <div><button class="slp" data-act="sleepmenu" aria-label="Sleep timer" id="nSleep"></button><button class="ib" data-act="npq" aria-label="Queue" id="npQ"></button></div>
   </div>
   <div class="npart" id="npArt"></div>
   <div class="npw">
@@ -321,6 +330,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
       <button class="ib" data-act="next" aria-label="Next" id="nNext"></button>
       <button class="ib" id="nRep" data-act="rep" aria-label="Repeat"></button>
     </div>
+    <div class="npslp" id="npSlp"></div>
   </div>
 </div>
 <div id="menu" hidden role="menu"></div>
@@ -361,6 +371,7 @@ const I={
  search:['','<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'],
  x:['','<path d="M6 6l12 12M18 6L6 18"/>'],
  disc:['','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>'],
+ moon:['','<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],
  user:['','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'],
  down:['','<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>'],
  list:['','<path d="M4 6h12M4 12h12M4 18h8M18 14v7M14.5 17.5h7"/>']
@@ -562,12 +573,12 @@ function addQueue(id,nextUp){if(!P.queue.length){playList([id],0,'');return}
 
 au.addEventListener('play',()=>{P.playing=true;updatePlay()});
 au.addEventListener('pause',()=>{P.playing=false;updatePlay()});
-au.addEventListener('ended',()=>next(true));
+au.addEventListener('ended',()=>{if(sleep.end){sleepStop(true);return}next(true)});
 au.addEventListener('error',()=>{if(!au.getAttribute('src'))return;toast("Can't play this file in this browser");P.playing=false;updatePlay()});
 let seeking=false,lastSave=0;
 au.addEventListener('timeupdate',()=>{
  if(!seeking)setSeek(au.currentTime,au.duration);
- const now=Date.now();if(now-lastSave>4000){lastSave=now;ls.set('pos',au.currentTime)}
+ sleepTick();const now=Date.now();if(now-lastSave>4000){lastSave=now;ls.set('pos',au.currentTime)}
  if('mediaSession' in navigator&&isFinite(au.duration)&&au.duration>0)try{navigator.mediaSession.setPositionState({duration:au.duration,position:Math.min(au.currentTime,au.duration),playbackRate:1})}catch(e){}
 });
 au.addEventListener('loadedmetadata',()=>setSeek(au.currentTime,au.duration));
@@ -711,7 +722,7 @@ function render(keep){
 function renderSide(){
  $('#pls').innerHTML=`<button class="pli${S.view==='liked'?' on':''}" data-act="go" data-v="liked">${likedArt()}<span><b>Liked songs</b><small>${plural(likedIds().length,'song')}</small></span></button>`+
  playlists.map(p=>`<button class="pli${S.view==='pl'&&S.arg===p.id?' on':''}" data-act="go" data-v="pl" data-arg="${p.id}">${plArt(p)}<span><b>${esc(p.name)}</b><small>Playlist · ${plural(collIds('pl',p.id).length,'song')}</small></span></button>`).join('');
- $('#bQ').innerHTML=ic('queue');$('#npQ').innerHTML=ic('queue');$('#bPrev').innerHTML=$('#nPrev').innerHTML=ic('prev');$('#bNext').innerHTML=$('#nNext').innerHTML=ic('next');
+ sleepUI();$('#bQ').innerHTML=ic('queue');$('#npQ').innerHTML=ic('queue');$('#bPrev').innerHTML=$('#nPrev').innerHTML=ic('prev');$('#bNext').innerHTML=$('#nNext').innerHTML=ic('next');
 }
 function go(v,arg=null,push=true){if(push&&(S.view!==v||S.arg!==arg))hist.push([S.view,S.arg]);if(hist.length>50)hist.shift();S.view=v;S.arg=arg;$('#np').hidden=true;render()}
 
@@ -752,7 +763,7 @@ function toggleLike(id){const t=byId.get(id);if(!t)return;t.liked=!t.liked;t.lik
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');
- if(!e.target.closest('#menu')&&!(el&&(el.dataset.act==='more'||el.dataset.act==='plmenu')))hideMenu();
+ if(!e.target.closest('#menu')&&!(el&&['more','plmenu','sleepmenu'].includes(el.dataset.act)))hideMenu();
  if(!el)return;
  const a=el.dataset.act,id=el.dataset.id,arg=el.dataset.arg,v=el.dataset.v;
  if(['toggle','play','playall','shuffleall','cplay','qplay'].includes(a)&&!au.getAttribute('src'))au.play().catch(()=>{});
@@ -776,6 +787,8 @@ document.addEventListener('click',e=>{
   case 'np':if(innerWidth<=760||e.target.closest('.nowart')){if(curId())$('#np').hidden=false}else if(curId()){const t=byId.get(curId());go('album',t.album)}break;
   case 'npclose':$('#np').hidden=true;break;
   case 'npq':$('#np').hidden=true;go('queue');break;
+  case 'sleepmenu':e.stopPropagation();if(!menu.hidden&&menuFor==='sleep'){hideMenu();break}sleepMenu(el);break;
+  case 'sleep':hideMenu();sleepSet(arg);break;
   case 'sort':if(S.sort===arg)S.dir*=-1;else{S.sort=arg;S.dir=arg==='added'?-1:1}ls.set('sort',S.sort);ls.set('dir',S.dir);render(true);break;
   case 'imp':$('#fpick').click();break;
   case 'impdir':$('#dpick').click();break;
@@ -823,6 +836,43 @@ addEventListener('drop',async e=>{e.preventDefault();dragN=0;$('#drop').hidden=t
  if(ents.length)for(const en of ents)await walk(en,'');else files.push(...(e.dataTransfer?.files||[]));
  importFiles(files)});
 addEventListener('beforeunload',()=>ls.set('pos',au.currentTime||0));
+
+/* ---------- sleep timer ---------- */
+const sleep={at:0,end:false,fading:false};
+const FADE=15000;
+function sleepLeft(){return sleep.at?Math.max(0,sleep.at-Date.now()):0}
+function sleepUI(){
+ const on=!!(sleep.at||sleep.end),left=sleepLeft();
+ const txt=sleep.end?'End of song':sleep.at?fmt(Math.ceil(left/1000)):'';
+ for(const s of ['#bSleep','#nSleep']){const b=$(s);b.innerHTML=ic('moon')+`<span>${txt}</span>`;b.classList.toggle('on',on);b.title=on?`Sleep timer: ${txt}`:'Sleep timer'}
+ $('#npSlp').textContent=sleep.end?'Music stops after this song':sleep.at?`Music stops in ${fmt(Math.ceil(left/1000))}`:'';
+}
+function sleepMenu(el){menuFor='sleep';
+ const on=sleep.at||sleep.end;
+ showMenu(el,`<div class="lbl">Stop playing in…</div>${[5,15,30,45,60,90].map(m=>`<button data-act="sleep" data-arg="${m}">${m<60?m+' minutes':m===60?'1 hour':'1½ hours'}</button>`).join('')}
+ <button data-act="sleep" data-arg="end">End of this song</button>${on?'<hr><button data-act="sleep" data-arg="off">Turn off timer</button>':''}`)}
+function sleepRestoreVol(){if(sleep.fading){sleep.fading=false;au.volume=(+vol.value)/100}}
+function sleepSet(v){
+ sleepRestoreVol();
+ if(v==='off'){sleep.at=0;sleep.end=false;toast('Sleep timer off')}
+ else if(v==='end'){sleep.at=0;sleep.end=true;toast('Music will stop after this song')}
+ else{sleep.end=false;sleep.at=Date.now()+(+v)*60000;toast(`Music will stop in ${+v<60?v+' minutes':+v===60?'1 hour':'1½ hours'}`)}
+ sleepUI();
+}
+function sleepStop(ended){
+ sleep.at=0;sleep.end=false;
+ au.pause();sleepRestoreVol();
+ if(ended&&P.qi+1<P.queue.length){P.qi++;load(false)}
+ sleepUI();toast('Sleep timer ended. Good night!');
+}
+function sleepTick(){
+ if(!sleep.at)return;
+ const left=sleepLeft();
+ if(left<=0){sleepStop(false);return}
+ if(left<=FADE&&!au.paused){sleep.fading=true;au.volume=((+vol.value)/100)*(left/FADE)}
+}
+setInterval(()=>{if(sleep.at||sleep.end){sleepTick();sleepUI()}},1000);
+vol.addEventListener('input',()=>{if(sleep.fading)sleep.fading=false});
 
 /* ---------- install as an app ---------- */
 let deferredPrompt=null;

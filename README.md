@@ -13,6 +13,10 @@ An offline music player you install on your phone or computer. Your songs stay o
 
 Tap **Add music files** (or **Add a folder**) and pick songs from your phone. MP3, M4A, AAC, WAV, OGG and (on most phones) FLAC work.
 
+## Sleep timer
+
+Tap the moon button (in the player bar on a computer, or at the top of the full-screen player on a phone). Pick a time or **End of this song**. The music fades out over the last 15 seconds, then stops.
+
 ## Files
 
 - `index.html`: the whole app
