@@ -21,6 +21,14 @@ Tap the moon button (in the player bar on a computer, or at the top of the full-
 
 Tap the sliders button (next to the moon) or go to **Library → Equalizer**. Pick a preset such as Bass boost, Vocal or Late night, or drag the six sliders to make your own. Your setting is remembered. On iPhone/iPad, music may pause when the screen locks while the equalizer is on; turn it off if that happens.
 
+## Lyrics
+
+Tap the microphone button (or **Lyrics** in the full-screen player). Lyrics come from three places, all on your device:
+
+- Lyrics saved inside MP3 files show up automatically.
+- `.lrc` files with the same name as the song (for example `Artist - Song.mp3` + `Artist - Song.lrc`) are picked up when you add them, and highlight in time with the music. Tap any line to jump to it.
+- **Add lyrics** lets you paste words in yourself, plain or in `.lrc` format.
+
 ## Files
 
 - `index.html`: the whole app

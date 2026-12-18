@@ -178,6 +178,29 @@ input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:v
 input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--ink)}
 
 #tabs{display:none}
+.lyr{min-height:calc(100% - 64px);background:hsl(var(--h) 45% 30%);color:#fff;padding:20px clamp(16px,5vw,56px) 45vh}
+.lyh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:28px}
+.lyh .art{width:56px;height:56px;flex:none}
+.lyh>div:not(.art){flex:1;display:grid;min-width:160px}
+.lyh b{font-size:18px}.lyh small{color:#ffffffb0}
+.lyh .btn{background:#ffffff26;color:#fff;height:40px;padding:0 14px;font-size:14px}
+.lyh .btn:hover{background:#ffffff40}
+.ll{display:block;width:100%;text-align:left;font-size:clamp(24px,3.4vw,36px);font-weight:800;line-height:1.25;margin:0 0 16px;color:#ffffff70;border-radius:8px;letter-spacing:-.01em;transition:color .25s}
+button.ll:hover{color:#ffffffd0}
+.ll.past{color:#ffffffa8}
+.ll.on{color:#fff}
+.ll.gap{height:12px;margin:0}
+.lplain .ll{color:#ffffffe8;font-size:clamp(20px,2.6vw,28px);font-weight:700;margin-bottom:10px}
+.lyempty{max-width:520px;padding:40px 0}
+.lyempty h2{font-size:clamp(28px,4vw,40px);line-height:1.1;margin-bottom:12px}
+.lyempty p{color:#ffffffc0;margin:0 0 20px}
+.lyempty .acts{padding:0}
+.lyempty .btn{background:#fff;color:#1d1420}
+.lyempty .btn+.btn{background:#ffffff26;color:#fff}
+.lyrb{background:#ffffff26;color:#fff;height:40px}
+.lyrb:hover{background:#ffffff40}
+#dlg textarea{width:100%;min-height:260px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 12px;font-size:15px;line-height:1.5;font-family:inherit;margin-bottom:16px;resize:vertical}
+#dlg form.wide{width:min(600px,100%)}
 .eqv{max-width:760px}
 .eqtop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 14px}
 .sw{display:inline-flex;align-items:center;gap:12px;cursor:pointer;font-weight:700;min-height:44px}
@@ -324,6 +347,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
       <div class="seek"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><span id="tDur">0:00</span></div>
     </div>
     <div class="side2">
+      <button class="ib" data-act="lyrics" aria-label="Lyrics" title="Lyrics" id="bLyr"></button>
       <button class="ib" data-act="eq" aria-label="Equalizer" title="Equalizer" id="bEq"></button>
       <button class="slp" data-act="sleepmenu" aria-label="Sleep timer" title="Sleep timer" id="bSleep"></button>
       <button class="ib" data-act="go" data-v="queue" aria-label="Queue" title="Queue" id="bQ"></button>
@@ -357,13 +381,15 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
       <button class="ib" id="nRep" data-act="rep" aria-label="Repeat"></button>
     </div>
     <div class="npslp" id="npSlp"></div>
+    <div style="text-align:center;margin-top:18px"><button class="btn lyrb" data-act="lyrics" id="nLyr"></button></div>
   </div>
 </div>
 <div id="menu" hidden role="menu"></div>
 <div id="dlg" hidden></div>
 <div id="toast" role="status"></div>
 <div id="drop" hidden>Drop to add music</div>
-<input type="file" id="fpick" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.oga,.opus,.webm" hidden>
+<input type="file" id="fpick" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.oga,.opus,.webm,.lrc" hidden>
+<input type="file" id="lpick" accept=".lrc,.txt,text/plain" hidden>
 <input type="file" id="dpick" webkitdirectory multiple hidden>
 
 <script>
@@ -398,6 +424,7 @@ const I={
  x:['','<path d="M6 6l12 12M18 6L6 18"/>'],
  disc:['','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>'],
  eq:['','<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'],
+ mic:['','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'],
  moon:['','<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],
  user:['','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'],
  down:['','<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>'],
@@ -465,7 +492,7 @@ async function readTags(file){const out={};try{
  const b=new Uint8Array(await file.slice(10,10+size).arrayBuffer());
  let p=0;
  if(h[5]&0x40&&ver>=3)p=ver===4?((b[0]<<21)|(b[1]<<14)|(b[2]<<7)|b[3]):(b[0]*16777216+(b[1]<<16)+(b[2]<<8)+b[3]+4);
- const ids=ver===2?{TT2:'title',TP1:'artist',TAL:'album',TRK:'track',PIC:'pic'}:{TIT2:'title',TPE1:'artist',TPE2:'aartist',TALB:'album',TRCK:'track',APIC:'pic'};
+ const ids=ver===2?{TT2:'title',TP1:'artist',TAL:'album',TRK:'track',PIC:'pic',ULT:'lyrics'}:{TIT2:'title',TPE1:'artist',TPE2:'aartist',TALB:'album',TRCK:'track',APIC:'pic',USLT:'lyrics',TXXX:'txxx'};
  const hl=ver===2?6:10;
  while(p+hl<=b.length){
   let id,sz;
@@ -475,15 +502,32 @@ async function readTags(file){const out={};try{
   const d=b.subarray(p+hl,p+hl+sz);p+=hl+sz;
   const k=ids[id];if(!k)continue;
   if(k==='pic'){if(!out.pic)out.pic=parsePic(d,ver)}
+  else if(k==='txxx'){const enc=d[0];let q=1;if(enc===1||enc===2){while(q+1<d.length&&(d[q]||d[q+1]))q+=2}else{while(q<d.length&&d[q])q++}
+   const desc=decText(enc,d.subarray(1,q)).replace(/\0/g,'').trim();q+=(enc===1||enc===2)?2:1;
+   if(!out.lyrics&&/^(uslt|lyrics|unsyncedlyrics|unsynced lyrics|syncedlyrics)$/i.test(desc))out.lyrics=decText(enc,d.subarray(q)).replace(/\0+$/,'').trim()}
+  else if(k==='lyrics'){if(!out.lyrics){const enc=d[0];let q=4;if(enc===1||enc===2){while(q+1<d.length&&(d[q]||d[q+1]))q+=2;q+=2}else{while(q<d.length&&d[q])q++;q++}out.lyrics=decText(enc,d.subarray(q)).replace(/\0+$/,'').trim()}}
   else out[k]=decText(d[0],d.subarray(1)).replace(/\0[\s\S]*$/,'').trim();
  }}catch(e){}return out}
 const getDuration=f=>new Promise(res=>{const a=new Audio(),u=URL.createObjectURL(f);let done=false;const fin=v=>{if(done)return;done=true;URL.revokeObjectURL(u);a.removeAttribute('src');res(v)};a.preload='metadata';a.onloadedmetadata=()=>fin(isFinite(a.duration)?a.duration:0);a.onerror=()=>fin(-1);setTimeout(()=>fin(0),10000);a.src=u});
 
 /* ---------- import ---------- */
+const lyrKey=n=>n.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim().toLowerCase();
+async function attachLrcs(lrcs){
+ let n=0;
+ for(const [k,f] of lrcs){
+  const strip=k.replace(/^\d{1,3}[\s.\-]+/,'');
+  const t=tracks.find(t=>t.file&&lyrKey(t.file)===k)||tracks.find(t=>[`${t.artist} - ${t.title}`.toLowerCase(),t.title.toLowerCase()].includes(strip));
+  if(!t)continue;
+  try{t.lyrics=await f.text();t.lyricsChecked=true;saveTrack(t);n++}catch(e){}
+ }
+ toast(n?`Added lyrics to ${plural(n,'song')}`:"Couldn't match those lyric files to your songs. Open a song's lyrics and use Import instead.");
+ if(S.view==='lyrics')render(true);
+}
 const AUD=/\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm|weba|mp4)$/i;
 async function importFiles(list){
  const files=[...list].filter(f=>/^audio\//.test(f.type)||AUD.test(f.name));
- if(!files.length)return toast('No audio files found there');
+ const lrcs=new Map([...list].filter(f=>/\.(lrc)$/i.test(f.name)).map(f=>[lyrKey(f.name),f]));
+ if(!files.length){if(lrcs.size)return attachLrcs(lrcs);return toast('No audio files found there')}
  try{navigator.storage?.persist?.()}catch(e){}
  let ok=0,bad=0,dup=0;
  for(const [i,f] of files.entries()){
@@ -494,8 +538,10 @@ async function importFiles(list){
   const n=base.match(/^(\d{1,3})[\s.\-]+(.+)$/);if(n){tn=+n[1];ti=base=n[2]}
   const m=base.match(/^(.+?)\s+-\s+(.+)$/);if(m){ar=m[1];ti=m[2]}
   const folder=(f.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'';
-  const t={id:uid(),title:tg.title||ti,artist:tg.artist||tg.aartist||ar||'Unknown artist',album:tg.album||folder||'Singles',track:parseInt(tg.track)||tn||0,duration:dur,cover:tg.pic||null,liked:false,added:Date.now()+i,plays:0};
-  if(tracks.some(x=>x.title===t.title&&x.artist===t.artist&&Math.abs(x.duration-t.duration)<1.5)){dup++;continue}
+  const lf=lrcs.get(lyrKey(f.name));let lyr=tg.lyrics||'';if(lf)try{lyr=await lf.text()}catch(e){}
+  const t={id:uid(),file:f.name,lyrics:lyr,lyricsChecked:true,title:tg.title||ti,artist:tg.artist||tg.aartist||ar||'Unknown artist',album:tg.album||folder||'Singles',track:parseInt(tg.track)||tn||0,duration:dur,cover:tg.pic||null,liked:false,added:Date.now()+i,plays:0};
+  const same=tracks.find(x=>x.title===t.title&&x.artist===t.artist&&Math.abs(x.duration-t.duration)<1.5);
+  if(same){dup++;if(lyr&&!same.lyrics){same.lyrics=lyr;same.lyricsChecked=true;saveTrack(same)}continue}
   try{if(!db)throw 0;await put('audio',f,t.id);await put('tracks',t)}catch(e){memAudio.set(t.id,f);t.temp=true}
   tracks.push(t);byId.set(t.id,t);ok++;
  }
@@ -564,6 +610,7 @@ async function load(play=true){
   t.plays=(t.plays||0)+1;t.lastPlayed=Date.now();saveTrack(t);
   recent=[t.id,...recent.filter(i=>i!==t.id)].slice(0,30);ls.set('recent',recent)}
  updateBar();savePlayer();
+ if(S.view==='lyrics')render();
 }
 function savePlayer(){ls.set('queue',P.queue);ls.set('orig',P.orig);ls.set('qi',P.qi);ls.set('shuffle',P.shuffle);ls.set('repeat',P.repeat);ls.set('from',P.from)}
 function shuffled(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -732,7 +779,7 @@ function vLibrary(){
  <div class="acts" style="padding:16px 0"><button class="btn" data-act="newpl">${ic('plus')}New playlist</button><button class="btn pri" data-act="imp">${ic('up')}Add files</button><button class="btn" data-act="impdir">${ic('folder')}Add folder</button></div>
  ${canInstall()?`<button class="btn" data-act="install">${ic('down')}Install Tide on this device</button>`:''}<p><small id="store"></small></p></section>`}
 
-const VIEWS={home:vHome,search:vSearch,songs:vSongs,liked:vLiked,albums:vAlbums,artists:vArtists,album:vAlbum,artist:vArtist,pl:vPl,queue:vQueue,library:vLibrary,eq:vEq};
+const VIEWS={home:vHome,search:vSearch,songs:vSongs,liked:vLiked,albums:vAlbums,artists:vArtists,album:vAlbum,artist:vArtist,pl:vPl,queue:vQueue,library:vLibrary,eq:vEq,lyrics:vLyrics};
 function topbar(){
  const back=`<button class="ib" data-act="back" aria-label="Back" ${hist.length?'':'disabled'}>${ic('back')}</button>`;
  if(S.view==='search')return `<div class="top">${back}<label class="srch">${ic('search')}<input id="q" type="search" placeholder="Songs, artists or albums" autocomplete="off" aria-label="Search your music"></label></div>`;
@@ -744,13 +791,14 @@ function render(keep){
  $$('[data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===nav||(S.view==='liked'&&b.dataset.nav==='library'&&innerWidth<=760)));
  if(S.view==='search'){const q=$('#q');q.value=S.q;renderResults();if(!keep)q.focus({preventScroll:true})}
  if(S.view==='eq')eqDraw();
+ if(S.view==='lyrics'){lyrIdx=-1;lyrUpdate(true)}
  if(S.view==='library'&&navigator.storage?.estimate)navigator.storage.estimate().then(e=>{const el=$('#store');if(el)el.textContent=`Using ${(e.usage/1048576).toFixed(0)} MB of storage on this device.`}).catch(()=>{});
  m.scrollTop=keep?y:0;renderSide();updateBar();
 }
 function renderSide(){
  $('#pls').innerHTML=`<button class="pli${S.view==='liked'?' on':''}" data-act="go" data-v="liked">${likedArt()}<span><b>Liked songs</b><small>${plural(likedIds().length,'song')}</small></span></button>`+
  playlists.map(p=>`<button class="pli${S.view==='pl'&&S.arg===p.id?' on':''}" data-act="go" data-v="pl" data-arg="${p.id}">${plArt(p)}<span><b>${esc(p.name)}</b><small>Playlist · ${plural(collIds('pl',p.id).length,'song')}</small></span></button>`).join('');
- sleepUI();for(const s of ['#bEq','#nEq']){$(s).innerHTML=ic('eq');$(s).classList.toggle('on',EQ.on)}$('#bQ').innerHTML=ic('queue');$('#npQ').innerHTML=ic('queue');$('#bPrev').innerHTML=$('#nPrev').innerHTML=ic('prev');$('#bNext').innerHTML=$('#nNext').innerHTML=ic('next');
+ $('#bLyr').innerHTML=ic('mic');$('#bLyr').classList.toggle('on',S.view==='lyrics');$('#nLyr').innerHTML=ic('mic')+'Lyrics';sleepUI();for(const s of ['#bEq','#nEq']){$(s).innerHTML=ic('eq');$(s).classList.toggle('on',EQ.on)}$('#bQ').innerHTML=ic('queue');$('#npQ').innerHTML=ic('queue');$('#bPrev').innerHTML=$('#nPrev').innerHTML=ic('prev');$('#bNext').innerHTML=$('#nNext').innerHTML=ic('next');
 }
 function go(v,arg=null,push=true){if(push&&(S.view!==v||S.arg!==arg))hist.push([S.view,S.arg]);if(hist.length>50)hist.shift();S.view=v;S.arg=arg;$('#np').hidden=true;render()}
 
@@ -818,6 +866,11 @@ document.addEventListener('click',e=>{
   case 'sleepmenu':e.stopPropagation();if(!menu.hidden&&menuFor==='sleep'){hideMenu();break}sleepMenu(el);break;
   case 'sleep':hideMenu();sleepSet(arg);break;
   case 'eq':$('#np').hidden=true;if(S.view!=='eq')go('eq');break;
+  case 'lyrics':$('#np').hidden=true;if(S.view!=='lyrics')go('lyrics');else if(hist.length){const h=hist.pop();S.view=h[0];S.arg=h[1];render()}break;
+  case 'lyrseek':{const t=+el.dataset.t;if(loadedId!==curId())break;au.currentTime=Math.max(0,t);if(au.paused)au.play().catch(()=>{});lyrUser=0;lyrUpdate(true)}break;
+  case 'lyredit':lyrEditor(byId.get(curId()));break;
+  case 'lyrimp':$('#lpick').click();break;
+  case 'lyrdel':{const t=byId.get(curId());dialog('Remove these lyrics?','You can add them again later.',[],'Remove',()=>{t.lyrics='';saveTrack(t);render(true)},true)}break;
   case 'eqp':EQ.g=PRESETS[arg].slice();EQ.preset=arg;EQ.on=true;eqInit();eqApply();render(true);break;
   case 'sort':if(S.sort===arg)S.dir*=-1;else{S.sort=arg;S.dir=arg==='added'?-1:1}ls.set('sort',S.sort);ls.set('dir',S.dir);render(true);break;
   case 'imp':$('#fpick').click();break;
@@ -866,6 +919,66 @@ addEventListener('drop',async e=>{e.preventDefault();dragN=0;$('#drop').hidden=t
  if(ents.length)for(const en of ents)await walk(en,'');else files.push(...(e.dataTransfer?.files||[]));
  importFiles(files)});
 addEventListener('beforeunload',()=>ls.set('pos',au.currentTime||0));
+
+/* ---------- lyrics ---------- */
+function parseLrc(txt){
+ const out=[];let off=0;
+ for(const raw of String(txt||'').split(/\r?\n/)){
+  const om=raw.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/i);if(om){off=+om[1]/1000;continue}
+  const tags=[...raw.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+  if(!tags.length)continue;
+  const text=raw.replace(/\[[^\]]*\]/g,'').trim();
+  for(const m of tags)out.push({t:+m[1]*60+parseFloat(m[2].replace(':','.'))-off,text});
+ }
+ return out.length>=2?out.sort((a,b)=>a.t-b.t):null;
+}
+const plainLines=txt=>String(txt||'').split(/\r?\n/).filter(l=>!/^\s*\[[a-z]+:.*\]\s*$/i.test(l)).map(l=>l.replace(/\[[^\]]*\]/g,'').trim());
+let lyrIdx=-1,lyrUser=0,lyrSync=null;
+function vLyrics(){
+ const t=byId.get(curId());
+ if(!t)return `<section class="lyr" style="--h:300"><div class="lyempty"><h2>Lyrics</h2><p>Play a song to see its lyrics here.</p></div></section>`;
+ const h=hue(t.album||t.title);
+ if(t.lyrics===undefined&&!t.lyricsChecked){lyrLoad(t);return `<section class="lyr" style="--h:${h}"><div class="lyempty"><p>Looking for lyrics…</p></div></section>`}
+ lyrSync=parseLrc(t.lyrics);
+ const head=`<div class="lyh">${art(t)}<div><b>${esc(t.title)}</b><small>${esc(t.artist)}${lyrSync?' · Synced lyrics':''}</small></div>${t.lyrics?`<button class="btn" data-act="lyredit">Edit</button><button class="btn" data-act="lyrimp">Import .lrc</button><button class="btn" data-act="lyrdel">Remove</button>`:''}</div>`;
+ if(!t.lyrics)return `<section class="lyr" style="--h:${h}">${head}<div class="lyempty"><h2>No lyrics for this song yet</h2>
+ <p>Paste the words in yourself, or import an .lrc lyrics file to get lyrics that highlight in time with the music. Lyrics saved inside MP3 files show up here on their own.</p>
+ <div class="acts"><button class="btn" data-act="lyredit">${ic('plus')}Add lyrics</button><button class="btn" data-act="lyrimp">${ic('up')}Import .lrc file</button></div></div></section>`;
+ if(lyrSync)return `<section class="lyr" style="--h:${h}">${head}<div id="lyl">${lyrSync.map((l,i)=>l.text?`<button class="ll" data-act="lyrseek" data-t="${l.t}" data-i="${i}">${esc(l.text)}</button>`:`<div class="ll gap" data-i="${i}"></div>`).join('')}</div></section>`;
+ return `<section class="lyr lplain" style="--h:${h}">${head}<div>${plainLines(t.lyrics).map(l=>l?`<p class="ll">${esc(l)}</p>`:'<div class="ll gap"></div>').join('')}</div></section>`;
+}
+async function lyrLoad(t){
+ let blob=null;try{blob=t.temp?null:await get('audio',t.id)}catch(e){}
+ blob=blob||memAudio.get(t.id);
+ const tg=blob?await readTags(blob):{};
+ t.lyrics=tg.lyrics||'';t.lyricsChecked=true;saveTrack(t);
+ if(S.view==='lyrics'&&curId()===t.id)render(true);
+}
+function lyrUpdate(force){
+ if(S.view!=='lyrics'||!lyrSync||$('#np').hidden===false)return;
+ const box=$('#lyl');if(!box)return;
+ const ct=loadedId===curId()?au.currentTime+.2:0;
+ let i=-1;for(let k=0;k<lyrSync.length;k++){if(lyrSync[k].t<=ct)i=k;else break}
+ if(i===lyrIdx&&!force)return;
+ lyrIdx=i;
+ box.querySelectorAll('.ll').forEach(el=>{const k=+el.dataset.i;el.classList.toggle('on',k===i);el.classList.toggle('past',k<i)});
+ const cur=box.querySelector(`.ll[data-i="${Math.max(0,i)}"]`);
+ if(cur&&Date.now()-lyrUser>4000)cur.scrollIntoView({block:'center',behavior:force||matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+setInterval(()=>lyrUpdate(false),200);
+for(const ev of ['wheel','touchmove'])$('#main').addEventListener(ev,()=>{lyrUser=Date.now()},{passive:true});
+function lyrEditor(t){
+ if(!t)return;
+ const d=$('#dlg');
+ d.innerHTML=`<form class="wide"><h3>Lyrics for ${esc(t.title)}</h3><p>Paste the words, one line per line. Timed lyrics in .lrc format, like <b>[01:23.45]</b> before each line, will highlight in time with the music.</p>
+ <textarea id="lyrTxt" aria-label="Lyrics" spellcheck="false">${esc(t.lyrics||'')}</textarea>
+ <div class="row2"><button type="button" class="btn" data-act="dlgx">Cancel</button><button class="btn pri">Save lyrics</button></div></form>`;
+ d.hidden=false;
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();t.lyrics=$('#lyrTxt').value.trim();t.lyricsChecked=true;saveTrack(t);d.hidden=true;render(true);toast(t.lyrics?'Lyrics saved':'Lyrics removed')};
+ $('#lyrTxt').focus();
+}
+$('#lpick').addEventListener('change',async e=>{const f=e.target.files?.[0];e.target.value='';const t=byId.get(curId());if(!f||!t)return;
+ try{t.lyrics=(await f.text()).trim();t.lyricsChecked=true;saveTrack(t);render(true);toast(parseLrc(t.lyrics)?'Synced lyrics added':'Lyrics added')}catch(x){toast("Couldn't read that file")}});
 
 /* ---------- sleep timer ---------- */
 const sleep={at:0,end:false,fading:false};
