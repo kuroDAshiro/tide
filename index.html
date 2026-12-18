@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tide">
 <meta name="theme-color" content="#0b080d">
+<script>try{const t=JSON.parse(localStorage.getItem('tide-theme')||'"system"');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Tide music player</title>
 <meta name="claude:search" content="Tide is an offline music player that plays songs you import from your own device, with no internet needed. You add audio files or whole folders, then browse songs, albums and artists, like tracks, build playlists, shuffle and manage a play queue. It has a dark streaming-app layout with a sidebar, cover art grids and a bottom player bar, similar to popular music streaming apps.">
 <style>
@@ -178,6 +179,11 @@ input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:v
 input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--ink)}
 
 #tabs{display:none}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--raise);flex-wrap:wrap}
+.seg button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;font-weight:650;font-size:15px;color:var(--mute)}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--ink);color:var(--panel)}
+.seg .i{width:18px;height:18px}
 .lyr{min-height:calc(100% - 64px);background:hsl(var(--h) 45% 30%);color:#fff;padding:20px clamp(16px,5vw,56px) 45vh}
 .lyh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:28px}
 .lyh .art{width:56px;height:56px;flex:none}
@@ -425,6 +431,9 @@ const I={
  disc:['','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>'],
  eq:['','<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'],
  mic:['','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'],
+ sun:['','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+ auto:['','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'],
+ check:['','<path d="M5 12.5l4.5 4.5L19 7"/>'],
  moon:['','<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],
  user:['','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'],
  down:['','<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>'],
@@ -777,13 +786,13 @@ function vLibrary(){
  return `<section class="sec"><h2>Your library</h2><div class="pls" style="overflow:visible">${items.map(([v,n,a,s])=>`<button class="pli" data-act="go" data-v="${v}">${a}<span><b>${n}</b><small>${s}</small></span></button>`).join('')}
  ${playlists.map(p=>`<button class="pli" data-act="go" data-v="pl" data-arg="${p.id}">${plArt(p)}<span><b>${esc(p.name)}</b><small>Playlist · ${plural(collIds('pl',p.id).length,'song')}</small></span></button>`).join('')}</div>
  <div class="acts" style="padding:16px 0"><button class="btn" data-act="newpl">${ic('plus')}New playlist</button><button class="btn pri" data-act="imp">${ic('up')}Add files</button><button class="btn" data-act="impdir">${ic('folder')}Add folder</button></div>
- ${canInstall()?`<button class="btn" data-act="install">${ic('down')}Install Tide on this device</button>`:''}<p><small id="store"></small></p></section>`}
+ ${canInstall()?`<button class="btn" data-act="install">${ic('down')}Install Tide on this device</button>`:''}<h2>Appearance</h2><div class="seg" role="radiogroup" aria-label="Appearance">${THEMES.map(([k,l])=>`<button role="radio" aria-checked="${theme===k}" class="${theme===k?'on':''}" data-act="theme" data-arg="${k}">${ic(THEME_IC[k])}${l}</button>`).join('')}</div><p><small id="store"></small></p></section>`}
 
 const VIEWS={home:vHome,search:vSearch,songs:vSongs,liked:vLiked,albums:vAlbums,artists:vArtists,album:vAlbum,artist:vArtist,pl:vPl,queue:vQueue,library:vLibrary,eq:vEq,lyrics:vLyrics};
 function topbar(){
  const back=`<button class="ib" data-act="back" aria-label="Back" ${hist.length?'':'disabled'}>${ic('back')}</button>`;
- if(S.view==='search')return `<div class="top">${back}<label class="srch">${ic('search')}<input id="q" type="search" placeholder="Songs, artists or albums" autocomplete="off" aria-label="Search your music"></label></div>`;
- return `<div class="top">${back}<span class="sp"></span>${S.view==='home'&&canInstall()?`<button class="btn" data-act="install">${ic('down')}Install app</button>`:''}${S.view==='home'&&tracks.length?`<button class="btn" data-act="imp">${ic('up')}Add music</button>`:''}</div>`}
+ if(S.view==='search')return `<div class="top">${back}<label class="srch">${ic('search')}<input id="q" type="search" placeholder="Songs, artists or albums" autocomplete="off" aria-label="Search your music"></label><span class="sp"></span>${themeBtn()}</div>`;
+ return `<div class="top">${back}<span class="sp"></span>${S.view==='home'&&canInstall()?`<button class="btn" data-act="install">${ic('down')}Install app</button>`:''}${S.view==='home'&&tracks.length?`<button class="btn" data-act="imp">${ic('up')}Add music</button>`:''}${themeBtn()}</div>`}
 function render(keep){
  const m=$('#main'),y=m.scrollTop;curList=[];
  $('#view').innerHTML=topbar()+(VIEWS[S.view]||vHome)();
@@ -839,7 +848,7 @@ function toggleLike(id){const t=byId.get(id);if(!t)return;t.liked=!t.liked;t.lik
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');
- if(!e.target.closest('#menu')&&!(el&&['more','plmenu','sleepmenu'].includes(el.dataset.act)))hideMenu();
+ if(!e.target.closest('#menu')&&!(el&&['more','plmenu','sleepmenu','thememenu'].includes(el.dataset.act)))hideMenu();
  if(!el)return;
  const a=el.dataset.act,id=el.dataset.id,arg=el.dataset.arg,v=el.dataset.v;
  if(['toggle','play','playall','shuffleall','cplay','qplay'].includes(a)){if(!au.getAttribute('src'))au.play().catch(()=>{});if(EQ.on)eqInit();if(actx&&actx.state!=='running')actx.resume().catch(()=>{})}
@@ -865,6 +874,8 @@ document.addEventListener('click',e=>{
   case 'npq':$('#np').hidden=true;go('queue');break;
   case 'sleepmenu':e.stopPropagation();if(!menu.hidden&&menuFor==='sleep'){hideMenu();break}sleepMenu(el);break;
   case 'sleep':hideMenu();sleepSet(arg);break;
+  case 'thememenu':e.stopPropagation();if(!menu.hidden&&menuFor==='theme'){hideMenu();break}menuFor='theme';showMenu(el,`<div class="lbl">Appearance</div>${THEMES.map(([k,l])=>`<button data-act="theme" data-arg="${k}" aria-checked="${theme===k}" role="menuitemradio">${ic(THEME_IC[k])}<span style="flex:1">${l}</span>${theme===k?ic('check'):''}</button>`).join('')}`);menuFor='theme';break;
+  case 'theme':hideMenu();setTheme(arg);break;
   case 'eq':$('#np').hidden=true;if(S.view!=='eq')go('eq');break;
   case 'lyrics':$('#np').hidden=true;if(S.view!=='lyrics')go('lyrics');else if(hist.length){const h=hist.pop();S.view=h[0];S.arg=h[1];render()}break;
   case 'lyrseek':{const t=+el.dataset.t;if(loadedId!==curId())break;au.currentTime=Math.max(0,t);if(au.paused)au.play().catch(()=>{});lyrUser=0;lyrUpdate(true)}break;
@@ -919,6 +930,21 @@ addEventListener('drop',async e=>{e.preventDefault();dragN=0;$('#drop').hidden=t
  if(ents.length)for(const en of ents)await walk(en,'');else files.push(...(e.dataTransfer?.files||[]));
  importFiles(files)});
 addEventListener('beforeunload',()=>ls.set('pos',au.currentTime||0));
+
+/* ---------- appearance ---------- */
+const THEMES=[['system','System'],['light','Light'],['dark','Dark']];
+const THEME_IC={system:'auto',light:'sun',dark:'moon'};
+let theme=ls.get('theme','system');if(!THEME_IC[theme])theme='system';
+const darkNow=()=>theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+const themeBtn=()=>`<button class="ib" data-act="thememenu" aria-label="Appearance: ${theme}" title="Appearance">${ic('auto')}</button>`;
+function applyTheme(){
+ const r=document.documentElement;
+ if(theme==='system')delete r.dataset.theme;else r.dataset.theme=theme;
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.content=darkNow()?'#0b080d':'#ece5df';
+}
+function setTheme(t){theme=t;ls.set('theme',t);applyTheme();render(true);toast(t==='system'?'Following your device setting':t==='dark'?'Dark mode on':'Light mode on')}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(theme==='system'){applyTheme();render(true)}});
+applyTheme();
 
 /* ---------- lyrics ---------- */
 function parseLrc(txt){

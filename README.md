@@ -29,6 +29,10 @@ Tap the microphone button (or **Lyrics** in the full-screen player). Lyrics come
 - `.lrc` files with the same name as the song (for example `Artist - Song.mp3` + `Artist - Song.lrc`) are picked up when you add them, and highlight in time with the music. Tap any line to jump to it.
 - **Add lyrics** lets you paste words in yourself, plain or in `.lrc` format.
 
+## Light and dark mode
+
+Tap the half-circle button at the top of any screen, or go to **Library → Appearance**, and pick **System** (follows your phone), **Light** or **Dark**.
+
 ## Files
 
 - `index.html`: the whole app
