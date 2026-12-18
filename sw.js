@@ -1,5 +1,5 @@
 // Tide offline cache: the app's own files are stored so it opens with no internet.
-const CACHE = 'tide-v5';
+const CACHE = 'tide-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

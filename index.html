@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tide">
 <meta name="theme-color" content="#0b080d">
-<script>try{const t=JSON.parse(localStorage.getItem('tide-theme')||'"system"');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{const t=JSON.parse(localStorage.getItem('tide-theme')||'"system"');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else if(window.TideAndroid)document.documentElement.dataset.theme=TideAndroid.systemDark()?'dark':'light'}catch(e){}</script>
 <title>Tide music player</title>
 <meta name="claude:search" content="Tide is an offline music player that plays songs you import from your own device, with no internet needed. You add audio files or whole folders, then browse songs, albums and artists, like tracks, build playlists, shuffle and manage a play queue. It has a dark streaming-app layout with a sidebar, cover art grids and a bottom player bar, similar to popular music streaming apps.">
 <style>
@@ -664,7 +664,8 @@ au.addEventListener('timeupdate',()=>{
  sleepTick();const now=Date.now();if(now-lastSave>4000){lastSave=now;ls.set('pos',au.currentTime)}
  if('mediaSession' in navigator&&isFinite(au.duration)&&au.duration>0)try{navigator.mediaSession.setPositionState({duration:au.duration,position:Math.min(au.currentTime,au.duration),playbackRate:1})}catch(e){}
 });
-au.addEventListener('loadedmetadata',()=>setSeek(au.currentTime,au.duration));
+au.addEventListener('loadedmetadata',()=>{setSeek(au.currentTime,au.duration);nativeState(true)});
+au.addEventListener('seeked',()=>nativeState(true));
 function setSeek(c,d){const ok=isFinite(d)&&d>0,p=ok?c/d*100:0;
  for(const [r,a,b] of [['#seek','#tCur','#tDur'],['#nseek','#nCur','#nDur']]){const el=$(r);el.value=p*10;el.style.setProperty('--p',p+'%');$(a).textContent=fmt(c);$(b).textContent=fmt(ok?d:(byId.get(curId())?.duration||0))}
  $('#mp').style.width=p+'%'}
@@ -676,7 +677,7 @@ function setVol(v,save=true){outVol(v/100);vol.value=v;vol.style.setProperty('--
 vol.addEventListener('input',()=>setVol(+vol.value));
 let preMute=80;
 
-function updatePlay(){document.body.classList.toggle('playing',P.playing);
+function updatePlay(){document.body.classList.toggle('playing',P.playing);nativeState();
  for(const s of ['#bPlay','#nPlay']){$(s).innerHTML=ic(P.playing?'pause':'play');$(s).setAttribute('aria-label',P.playing?'Pause':'Play')}
  if('mediaSession' in navigator)navigator.mediaSession.playbackState=P.playing?'playing':'paused'}
 function updateBar(){
@@ -885,7 +886,7 @@ document.addEventListener('click',e=>{
   case 'eqp':EQ.g=PRESETS[arg].slice();EQ.preset=arg;EQ.on=true;eqInit();eqApply();render(true);break;
   case 'sort':if(S.sort===arg)S.dir*=-1;else{S.sort=arg;S.dir=arg==='added'?-1:1}ls.set('sort',S.sort);ls.set('dir',S.dir);render(true);break;
   case 'imp':$('#fpick').click();break;
-  case 'impdir':$('#dpick').click();break;
+  case 'impdir':if(NATIVE)NATIVE.pickFolder();else $('#dpick').click();break;
   case 'demo':el.disabled=true;addDemo().catch(()=>toast('Could not make demo songs'));break;
   case 'newpl':newPlaylist();break;
   case 'plmenu':e.stopPropagation();showMenu(el,`<button data-act="renpl" data-arg="${arg}">Rename</button><button data-act="delpl" data-arg="${arg}">Delete playlist</button>`);break;
@@ -931,15 +932,53 @@ addEventListener('drop',async e=>{e.preventDefault();dragN=0;$('#drop').hidden=t
  importFiles(files)});
 addEventListener('beforeunload',()=>ls.set('pos',au.currentTime||0));
 
+/* ---------- Android app (APK) bridge: only active inside the Tide Android app ---------- */
+const NATIVE=window.TideAndroid||null;
+let sysDark=false;try{sysDark=!!NATIVE?.systemDark()}catch(e){}
+let nativeSig='';
+function nativeState(force){
+ if(!NATIVE)return;
+ const t=byId.get(curId()),sig=P.playing+'|'+curId();
+ if(!force&&sig===nativeSig)return;nativeSig=sig;
+ try{NATIVE.state(!!P.playing,t?.title||'Tide',t?.artist||'',t?.album||'',Math.round((isFinite(au.duration)&&au.duration>0?au.duration:(t?.duration||0))*1000),Math.round((au.currentTime||0)*1000))}catch(e){}
+}
+window.tideCmd=c=>{
+ if(c==='toggle')toggle();
+ else if(c==='play'){if(au.paused||loadedId!==curId())toggle()}
+ else if(c==='pause')au.pause();
+ else if(c==='next')next();
+ else if(c==='prev')prev();
+ else if(c.startsWith('seek:')&&loadedId)au.currentTime=(+c.slice(5))/1000;
+};
+window.tideBack=()=>{
+ if(!menu.hidden){hideMenu();return true}
+ if(!$('#dlg').hidden){$('#dlg').hidden=true;return true}
+ if(!$('#np').hidden){$('#np').hidden=true;return true}
+ const h=hist.pop();if(h){S.view=h[0];S.arg=h[1];render();return true}
+ if(S.view!=='home'){go('home',null,false);return true}
+ return false;
+};
+window.tideSystemDark=d=>{sysDark=!!d;if(theme==='system'){applyTheme();render(true)}};
+window.tideNativeFolder=async list=>{
+ if(!list||!list.length)return toast('No music found in that folder');
+ const files=[];
+ for(const [i,x] of list.entries()){
+  toast(`Reading ${i+1} of ${list.length}…`,true);
+  try{const r=await fetch('/__file/'+encodeURIComponent(x.t));if(!r.ok)continue;const b=await r.blob();const f=new File([b],x.n,{type:b.type==='application/octet-stream'?'':b.type});try{Object.defineProperty(f,'webkitRelativePath',{value:x.p})}catch(e){}files.push(f)}catch(e){}
+ }
+ importFiles(files);
+};
+
 /* ---------- appearance ---------- */
 const THEMES=[['system','System'],['light','Light'],['dark','Dark']];
 const THEME_IC={system:'auto',light:'sun',dark:'moon'};
 let theme=ls.get('theme','system');if(!THEME_IC[theme])theme='system';
-const darkNow=()=>theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+const darkNow=()=>theme==='dark'||(theme==='system'&&(NATIVE?sysDark:matchMedia('(prefers-color-scheme: dark)').matches));
 const themeBtn=()=>`<button class="ib" data-act="thememenu" aria-label="Appearance: ${theme}" title="Appearance">${ic('auto')}</button>`;
 function applyTheme(){
  const r=document.documentElement;
- if(theme==='system')delete r.dataset.theme;else r.dataset.theme=theme;
+ if(theme!=='system')r.dataset.theme=theme;else if(NATIVE)r.dataset.theme=sysDark?'dark':'light';else delete r.dataset.theme;
+ try{NATIVE?.theme(darkNow())}catch(e){}
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=darkNow()?'#0b080d':'#ece5df';
 }
 function setTheme(t){theme=t;ls.set('theme',t);applyTheme();render(true);toast(t==='system'?'Following your device setting':t==='dark'?'Dark mode on':'Light mode on')}
@@ -1124,7 +1163,7 @@ addEventListener('resize',()=>{if(S.view==='eq')eqDraw()});
 let deferredPrompt=null;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const canInstall=()=>!standalone()&&(deferredPrompt||isIOS||/Android/.test(navigator.userAgent));
+const canInstall=()=>!NATIVE&&!standalone()&&(deferredPrompt||isIOS||/Android/.test(navigator.userAgent));
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(['home','library'].includes(S.view))render(true)});
 addEventListener('appinstalled',()=>{deferredPrompt=null;toast('Tide is installed. Find it on your home screen.');render(true)});
 async function install(){
@@ -1134,7 +1173,7 @@ async function install(){
   :'<li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li>';
  d.innerHTML=`<form><h3>Install Tide</h3><ol>${steps}</ol><p>After that, open Tide from its icon. It works with no internet.</p><div class="row2"><button class="btn pri">Got it</button></div></form>`;
  d.hidden=false;d.querySelector('form').onsubmit=e=>{e.preventDefault();d.hidden=true};d.querySelector('.pri').focus()}
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!NATIVE&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- start ---------- */
 async function start(snap){

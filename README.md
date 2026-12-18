@@ -33,6 +33,14 @@ Tap the microphone button (or **Lyrics** in the full-screen player). Lyrics come
 
 Tap the half-circle button at the top of any screen, or go to **Library → Appearance**, and pick **System** (follows your phone), **Light** or **Dark**.
 
+## Android app (APK)
+
+Download **[tide.apk](download/tide.apk)** on your Android phone (Android 7.0 or newer) and open it. Android will ask you to allow installing apps from your browser or Files app: allow it once, then tap **Install**.
+
+The Android app adds a music notification with lock-screen and headphone controls, keeps playing in the background, and can add a whole folder at once. Its library is separate from the web version's.
+
+To build it yourself, see `android/build.sh`. Updates must be signed with the same keystore as the installed app.
+
 ## Files
 
 - `index.html`: the whole app
