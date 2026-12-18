@@ -17,6 +17,10 @@ Tap **Add music files** (or **Add a folder**) and pick songs from your phone. MP
 
 Tap the moon button (in the player bar on a computer, or at the top of the full-screen player on a phone). Pick a time or **End of this song**. The music fades out over the last 15 seconds, then stops.
 
+## Equalizer
+
+Tap the sliders button (next to the moon) or go to **Library → Equalizer**. Pick a preset such as Bass boost, Vocal or Late night, or drag the six sliders to make your own. Your setting is remembered. On iPhone/iPad, music may pause when the screen locks while the equalizer is on; turn it off if that happens.
+
 ## Files
 
 - `index.html`: the whole app
