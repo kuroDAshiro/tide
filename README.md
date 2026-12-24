@@ -27,6 +27,7 @@ Tap the microphone button (or **Lyrics** in the full-screen player). Lyrics come
 
 - Lyrics saved inside MP3 files show up automatically.
 - `.lrc` files with the same name as the song (for example `Artist - Song.mp3` + `Artist - Song.lrc`) are picked up when you add them, and highlight in time with the music. Tap any line to jump to it.
+- **Automatically online:** when a song has no lyrics, Tide looks them up on [LRCLIB](https://lrclib.net) (a free lyrics library) using the song's title and artist, and saves them so they work offline. Turn this off, or fetch lyrics for every song at once, in **Library → Lyrics**.
 - **Add lyrics** lets you paste words in yourself, plain or in `.lrc` format.
 
 ## Light and dark mode

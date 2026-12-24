@@ -25,6 +25,9 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,6 +39,7 @@ public class MainActivity extends Activity {
     static final int REQ_FILES = 1, REQ_FOLDER = 2, REQ_NOTIF = 3;
     static final String AUDIO_EXT = ".*\\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm|weba|mp4|lrc)$";
 
+    static final String VERSION = "1.1";
     static MainActivity instance;
 
     WebView web;
@@ -107,6 +111,7 @@ public class MainActivity extends Activity {
         String p = u.getPath();
         if (p == null || p.equals("/")) p = "/index.html";
         try {
+            if (p.startsWith("/__lrclib/")) return lrclib(p.substring(9), u.getEncodedQuery());
             if (p.startsWith("/__file/")) {
                 Uri src = served.get(Uri.decode(p.substring(8)));
                 if (src == null) return notFound();
@@ -122,6 +127,33 @@ public class MainActivity extends Activity {
             return notFound();
         } catch (SecurityException e) {
             return notFound();
+        }
+    }
+
+    /** Relays lyrics lookups to lrclib.net (only its /api/ paths), so the page needs no cross-site access. */
+    WebResourceResponse lrclib(String path, String query) {
+        if (!path.startsWith("/api/")) return notFound();
+        HttpURLConnection c = null;
+        try {
+            URL url = new URL("https://lrclib.net" + path + (query == null ? "" : "?" + query));
+            c = (HttpURLConnection) url.openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "Tide/" + VERSION + " (https://github.com/kuroDAshiro/tide)");
+            c.setRequestProperty("Accept", "application/json");
+            int code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in == null) in = new ByteArrayInputStream(new byte[0]);
+            Map<String, String> h = new HashMap<String, String>();
+            h.put("Cache-Control", "no-store");
+            String reason = c.getResponseMessage();
+            return new WebResourceResponse("application/json", "utf-8", code,
+                    reason == null || reason.length() == 0 ? (code == 200 ? "OK" : "Error") : reason, h, in);
+        } catch (IOException e) {
+            if (c != null) c.disconnect();
+            WebResourceResponse r = new WebResourceResponse("application/json", "utf-8", new ByteArrayInputStream(new byte[0]));
+            r.setStatusCodeAndReasonPhrase(502, "Bad Gateway");
+            return r;
         }
     }
 
