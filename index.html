@@ -545,7 +545,7 @@ async function importFiles(list){
   const tg=await readTags(f);
   let base=f.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim(),ar='',ti=base,tn;
   const n=base.match(/^(\d{1,3})[\s.\-]+(.+)$/);if(n){tn=+n[1];ti=base=n[2]}
-  const m=base.match(/^(.+?)\s+-\s+(.+)$/);if(m){ar=m[1];ti=m[2]}
+  const m=base.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m){ar=m[1];ti=m[2]}
   const folder=(f.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'';
   const lf=lrcs.get(lyrKey(f.name));let lyr=tg.lyrics||'';if(lf)try{lyr=await lf.text()}catch(e){}
   const t={id:uid(),file:f.name,lyrics:lyr,lyricsChecked:true,title:tg.title||ti,artist:tg.artist||tg.aartist||ar||'Unknown artist',album:tg.album||folder||'Singles',track:parseInt(tg.track)||tn||0,duration:dur,cover:tg.pic||null,liked:false,added:Date.now()+i,plays:0};
@@ -791,7 +791,7 @@ function vLibrary(){
  ${canInstall()?`<button class="btn" data-act="install">${ic('down')}Install Tide on this device</button>`:''}<h2>Lyrics</h2><label class="sw"><input type="checkbox" data-act="lyrauto" ${LYRAUTO?'checked':''}><span></span><b>Find lyrics online automatically</b></label>
  <p><small>When a song has no lyrics, Tide sends its title and artist to LRCLIB (lrclib.net), a free lyrics library, and saves what it finds so it works offline. ${(()=>{const n=tracks.filter(t=>!t.lyrics&&!t.instrumental&&!t.lyrNoAuto&&lyrEligible(t)).length;return n?`${plural(n,'song')} still without lyrics.`:'Every song has lyrics.'})()}</small></p>
  <div class="acts" style="padding:4px 0 8px"><button class="btn" data-act="lyrall" id="lyrAllBtn">${ic('mic')}Get lyrics for all songs</button></div>
- <h2>Appearance</h2><div class="seg" role="radiogroup" aria-label="Appearance">${THEMES.map(([k,l])=>`<button role="radio" aria-checked="${theme===k}" class="${theme===k?'on':''}" data-act="theme" data-arg="${k}">${ic(THEME_IC[k])}${l}</button>`).join('')}</div><p><small id="store"></small></p></section>`}
+ <h2>Appearance</h2><div class="seg" role="radiogroup" aria-label="Appearance">${THEMES.map(([k,l])=>`<button role="radio" aria-checked="${theme===k}" class="${theme===k?'on':''}" data-act="theme" data-arg="${k}">${ic(THEME_IC[k])}${l}</button>`).join('')}</div><p><small id="store"></small></p><p><small>Tide ${APP_VER} · ${window.TideAndroid?'Android app':'web app'}</small></p></section>`}
 
 const VIEWS={home:vHome,search:vSearch,songs:vSongs,liked:vLiked,albums:vAlbums,artists:vArtists,album:vAlbum,artist:vArtist,pl:vPl,queue:vQueue,library:vLibrary,eq:vEq,lyrics:vLyrics};
 function topbar(){
@@ -996,12 +996,21 @@ applyTheme();
 // Online lookup: LRCLIB (https://lrclib.net), free and keyless. Results are saved on the song.
 let LYRAUTO=ls.get('lyrauto',true);
 const lyrBusy=new Set(),lyrLast={};
-const LRC_BASE=()=>window.TideAndroid?'/__lrclib':'https://lrclib.net';
+const APP_VER='1.2';
+const LRC_BASES=()=>window.TideAndroid?['https://lrclib.net','/__lrclib']:['https://lrclib.net'];
+async function lrcGet(path,signal){
+ let err='';
+ for(const base of LRC_BASES()){
+  try{const r=await fetch(base+path,{signal});if(r.ok)return await r.json();err=`server answered ${r.status}`}
+  catch(e){err=e.name==='AbortError'?'timed out':`couldn’t connect (${e.message||e.name})`}
+ }
+ throw new Error(err||'unknown error');
+}
 const cleanTitle=s=>String(s||'').replace(/\s*[\(\[][^\)\]]*(official|video|audio|lyric|visuali[sz]er|remaster|hd|hq|explicit|clean|live|version|mono|stereo)[^\)\]]*[\)\]]/gi,'').replace(/\s+-\s+(remaster(ed)?|live|radio edit).*$/i,'').replace(/\s*\((feat|ft)\.?[^)]*\)/i,'').trim();
 const cleanArtist=s=>String(s||'').replace(/\s+(feat\.?|ft\.?|featuring|&|,|x)\s+.*$/i,'').trim();
 const lyrEligible=t=>t&&t.artist!=='Tide demos'&&t.title;
 const lyrCanAuto=t=>LYRAUTO&&lyrEligible(t)&&!t.lyrics&&!t.instrumental&&!t.lyrNoAuto&&(!t.lyrTried||Date.now()-t.lyrTried>7*864e5);
-const norm=s=>cleanTitle(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\u4e00-\u9fff]+/g,'');
+const norm=s=>cleanTitle(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
 function lyrPick(list,t){
  if(!Array.isArray(list))return null;
  const T=norm(t.title),A=norm(cleanArtist(t.artist)),known=t.artist&&t.artist!=='Unknown artist';
@@ -1011,7 +1020,7 @@ function lyrPick(list,t){
   const dd=t.duration>0&&r.duration?Math.abs(r.duration-t.duration):0;
   if(dd>(known?8:3))continue;
   const tn=norm(r.trackName),an=norm(r.artistName);
-  if(tn!==T&&!tn.includes(T)&&!T.includes(tn))continue;
+  if(!T||!tn||(tn!==T&&!tn.includes(T)&&!T.includes(tn)))continue;
   if(known&&A&&an!==A&&!an.includes(A)&&!A.includes(an))continue;
   const sc=(r.syncedLyrics?4:0)+(tn===T?2:0)+(an===A?2:0)+(dd<=2?3:dd<=4?1:0)-(r.instrumental?1:0);
   if(sc>bs){bs=sc;best=r}
@@ -1023,12 +1032,11 @@ async function lyrFetch(t){
  const q=artist?`track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`:`q=${encodeURIComponent(title)}`;
  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
  try{
-  const r=await fetch(`${LRC_BASE()}/api/search?${q}`,{signal:ctl.signal});
-  if(!r.ok)throw new Error('http '+r.status);
-  let pick=lyrPick(await r.json(),t);
-  if(!pick&&artist){const r2=await fetch(`${LRC_BASE()}/api/search?q=${encodeURIComponent(title+' '+artist)}`,{signal:ctl.signal});if(r2.ok)pick=lyrPick(await r2.json(),t)}
+  let pick=lyrPick(await lrcGet(`/api/search?${q}`,ctl.signal),t);
+  if(!pick&&artist)pick=lyrPick(await lrcGet(`/api/search?q=${encodeURIComponent(title+' '+artist)}`,ctl.signal),t);
+  if(!pick&&artist)pick=lyrPick(await lrcGet(`/api/search?track_name=${encodeURIComponent(title)}`,ctl.signal),t);
   return {ok:true,pick};
- }catch(e){return {ok:false}}
+ }catch(e){return {ok:false,err:e.message}}
  finally{clearTimeout(tm)}
 }
 async function lyrOnline(t,manual){
@@ -1038,7 +1046,7 @@ async function lyrOnline(t,manual){
  if(S.view==='lyrics'&&curId()===t.id)render(true);
  const res=await lyrFetch(t);
  lyrBusy.delete(t.id);
- if(!res.ok){lyrLast[t.id]='offline';if(manual)toast('Couldn’t reach the lyrics service. Try again later.')}
+ if(!res.ok){lyrLast[t.id]='error:'+(res.err||'');if(manual)toast('Couldn’t reach the lyrics service: '+(res.err||'unknown error'))}
  else if(res.pick){
   delete lyrLast[t.id];
   if(!t.lyrics){
@@ -1061,19 +1069,19 @@ async function lyrAll(){
  if(!navigator.onLine)return toast('You’re offline. Connect to the internet first.');
  const list=tracks.filter(t=>lyrEligible(t)&&!t.lyrics&&!t.instrumental&&!t.lyrNoAuto);
  if(!list.length)return toast('Every song already has lyrics');
- lyrAllRun=true;let found=0,miss=0,fail=0;
+ lyrAllRun=true;let found=0,miss=0,fail=0,lastErr='';
  for(const [i,t] of list.entries()){
   toast(`Finding lyrics ${i+1} of ${list.length}…`,true);
   if(t.lyrics===undefined&&!t.lyricsChecked){await lyrLoad(t);if(t.lyrics){found++;continue}}
   const res=await lyrFetch(t);
-  if(!res.ok){fail++;if(fail>=3&&!found&&!miss)break;continue}
+  if(!res.ok){fail++;lastErr=res.err;if(fail>=3&&!found&&!miss)break;continue}
   if(res.pick){if(res.pick.instrumental&&!res.pick.plainLyrics&&!res.pick.syncedLyrics)t.instrumental=true;else{t.lyrics=(res.pick.syncedLyrics||res.pick.plainLyrics||'').trim();t.lyrSrc='lrclib';found++}}
   else{t.lyrTried=Date.now();miss++}
   saveTrack(t);
   await new Promise(r=>setTimeout(r,250));
  }
  lyrAllRun=false;
- toast(fail&&!found&&!miss?'Couldn’t reach the lyrics service. Try again later.':`Found lyrics for ${plural(found,'song')}`+(miss?` · ${miss} not found`:'')+(fail?` · ${fail} failed`:''));
+ toast(fail&&!found&&!miss?'Couldn’t reach the lyrics service: '+(lastErr||'unknown error'):`Found lyrics for ${plural(found,'song')}`+(miss?` · ${miss} not found`:'')+(fail?` · ${fail} failed`:''));
  if(['library','lyrics'].includes(S.view))render(true);
 }
 addEventListener('online',()=>{for(const k in lyrLast)delete lyrLast[k];if(S.view==='lyrics')render(true);lyrPrefetch()});
@@ -1104,6 +1112,7 @@ function vLyrics(){
  if(!t.lyrics){
   const why=t.instrumental?['This song is instrumental','LRCLIB lists this song as having no words.']
    :lyrLast[t.id]==='offline'?['No lyrics yet','Connect to the internet and Tide will look them up for you. Once found, they’re saved for offline listening.']
+   :lyrLast[t.id]?['Couldn’t reach the lyrics service',`Tide tried to look up lyrics on lrclib.net but ${esc(lyrLast[t.id].slice(6))}. Check your connection and tap Search online.`]
    :t.lyrTried?['No lyrics found online',`Tide couldn’t find lyrics for this song on LRCLIB. Check the song’s title and artist are right (⋯ → Edit details), then search again, or add them yourself.`]
    :!LYRAUTO?['No lyrics for this song yet','Automatic lyrics are off. Turn them on in Library, or add lyrics yourself.']
    :['No lyrics for this song yet','Paste the words in yourself, or import an .lrc lyrics file to get lyrics that highlight in time with the music.'];

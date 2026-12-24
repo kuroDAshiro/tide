@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     static final int REQ_FILES = 1, REQ_FOLDER = 2, REQ_NOTIF = 3;
     static final String AUDIO_EXT = ".*\\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm|weba|mp4|lrc)$";
 
-    static final String VERSION = "1.1";
+    static final String VERSION = "1.2";
     static MainActivity instance;
 
     WebView web;
